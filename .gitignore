@@ -1,0 +1,13 @@
+# Archivos compilados
+build/*
+!build/.gitkeep
+*.o
+*.out
+
+# Base de datos generada localmente
+data/*
+!data/.gitkeep
+
+# Archivos temporales
+*.swp
+*~
