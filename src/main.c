@@ -1,11 +1,19 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sqlite3.h>
 
 #define DB_PATH "data/finanzas.db"
+#define MAX_INPUT 100
 
 void mostrar_menu(void);
+void limpiar_buffer(void);
+void leer_linea(char *buffer, size_t size);
+
 int inicializar_base_datos(sqlite3 *db);
+
+void crear_categoria(sqlite3 *db);
+void ver_categorias(sqlite3 *db);
 
 int main(void) {
     sqlite3 *db;
@@ -29,19 +37,21 @@ int main(void) {
         printf("Seleccione una opcion: ");
 
         if (scanf("%d", &opcion) != 1) {
-            printf("Entrada invalida.\n");
-            while (getchar() != '\n');
+            printf("\nEntrada invalida. Debe ingresar un numero.\n");
+            limpiar_buffer();
             opcion = 0;
             continue;
         }
 
+        limpiar_buffer();
+
         switch (opcion) {
             case 1:
-                printf("\nModulo para crear categorias. Se implementara en el siguiente paso.\n");
+                crear_categoria(db);
                 break;
 
             case 2:
-                printf("\nModulo para ver categorias. Se implementara en el siguiente paso.\n");
+                ver_categorias(db);
                 break;
 
             case 3:
@@ -96,6 +106,19 @@ void mostrar_menu(void) {
     printf("=====================================\n");
 }
 
+void limpiar_buffer(void) {
+    int c;
+
+    while ((c = getchar()) != '\n' && c != EOF) {
+    }
+}
+
+void leer_linea(char *buffer, size_t size) {
+    if (fgets(buffer, size, stdin) != NULL) {
+        buffer[strcspn(buffer, "\n")] = '\0';
+    }
+}
+
 int inicializar_base_datos(sqlite3 *db) {
     char *err_msg = NULL;
 
@@ -133,4 +156,70 @@ int inicializar_base_datos(sqlite3 *db) {
     }
 
     return 0;
+}
+
+void crear_categoria(sqlite3 *db) {
+    char nombre[MAX_INPUT];
+    sqlite3_stmt *stmt;
+
+    printf("\nIngrese el nombre de la categoria: ");
+    leer_linea(nombre, sizeof(nombre));
+
+    if (strlen(nombre) == 0) {
+        printf("El nombre de la categoria no puede estar vacio.\n");
+        return;
+    }
+
+    const char *sql = "INSERT INTO categorias(nombre) VALUES (?);";
+
+    int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, NULL);
+
+    if (rc != SQLITE_OK) {
+        fprintf(stderr, "Error al preparar la consulta: %s\n", sqlite3_errmsg(db));
+        return;
+    }
+
+    sqlite3_bind_text(stmt, 1, nombre, -1, SQLITE_TRANSIENT);
+
+    rc = sqlite3_step(stmt);
+
+    if (rc == SQLITE_DONE) {
+        printf("Categoria creada correctamente.\n");
+    } else {
+        fprintf(stderr, "Error al crear categoria: %s\n", sqlite3_errmsg(db));
+    }
+
+    sqlite3_finalize(stmt);
+}
+
+void ver_categorias(sqlite3 *db) {
+    sqlite3_stmt *stmt;
+
+    const char *sql = "SELECT id, nombre FROM categorias ORDER BY nombre ASC;";
+
+    int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, NULL);
+
+    if (rc != SQLITE_OK) {
+        fprintf(stderr, "Error al preparar la consulta: %s\n", sqlite3_errmsg(db));
+        return;
+    }
+
+    printf("\nCATEGORIAS REGISTRADAS\n");
+    printf("----------------------\n");
+
+    int hay_datos = 0;
+
+    while ((rc = sqlite3_step(stmt)) == SQLITE_ROW) {
+        int id = sqlite3_column_int(stmt, 0);
+        const unsigned char *nombre = sqlite3_column_text(stmt, 1);
+
+        printf("%d. %s\n", id, nombre);
+        hay_datos = 1;
+    }
+
+    if (!hay_datos) {
+        printf("No hay categorias registradas.\n");
+    }
+
+    sqlite3_finalize(stmt);
 }
