@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 #include <sqlite3.h>
 
 #define DB_PATH "data/finanzas.db"
@@ -10,10 +11,14 @@ void mostrar_menu(void);
 void limpiar_buffer(void);
 void leer_linea(char *buffer, size_t size);
 
+int es_bisiesto(int anio);
+int validar_fecha(const char *fecha);
+
 int inicializar_base_datos(sqlite3 *db);
 
 void crear_categoria(sqlite3 *db);
 void ver_categorias(sqlite3 *db);
+void registrar_ingreso(sqlite3 *db);
 
 int main(void) {
     sqlite3 *db;
@@ -55,7 +60,7 @@ int main(void) {
                 break;
 
             case 3:
-                printf("\nModulo para registrar ingresos. Se implementara mas adelante.\n");
+                registrar_ingreso(db);
                 break;
 
             case 4:
@@ -119,6 +124,69 @@ void leer_linea(char *buffer, size_t size) {
     }
 }
 
+int es_bisiesto(int anio) {
+    if ((anio % 400) == 0) {
+        return 1;
+    }
+
+    if ((anio % 100) == 0) {
+        return 0;
+    }
+
+    if ((anio % 4) == 0) {
+        return 1;
+    }
+
+    return 0;
+}
+
+int validar_fecha(const char *fecha) {
+    int anio;
+    int mes;
+    int dia;
+    int dias_por_mes[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+
+    if (strlen(fecha) != 10) {
+        return 0;
+    }
+
+    if (fecha[4] != '-' || fecha[7] != '-') {
+        return 0;
+    }
+
+    for (int i = 0; i < 10; i++) {
+        if (i == 4 || i == 7) {
+            continue;
+        }
+
+        if (!isdigit((unsigned char)fecha[i])) {
+            return 0;
+        }
+    }
+
+    if (sscanf(fecha, "%4d-%2d-%2d", &anio, &mes, &dia) != 3) {
+        return 0;
+    }
+
+    if (anio < 1900 || anio > 2100) {
+        return 0;
+    }
+
+    if (mes < 1 || mes > 12) {
+        return 0;
+    }
+
+    if (es_bisiesto(anio)) {
+        dias_por_mes[1] = 29;
+    }
+
+    if (dia < 1 || dia > dias_por_mes[mes - 1]) {
+        return 0;
+    }
+
+    return 1;
+}
+
 int inicializar_base_datos(sqlite3 *db) {
     char *err_msg = NULL;
 
@@ -162,7 +230,10 @@ void crear_categoria(sqlite3 *db) {
     char nombre[MAX_INPUT];
     sqlite3_stmt *stmt;
 
-    printf("\nIngrese el nombre de la categoria: ");
+    printf("\nCREAR CATEGORIA\n");
+    printf("----------------\n");
+
+    printf("Ingrese el nombre de la categoria: ");
     leer_linea(nombre, sizeof(nombre));
 
     if (strlen(nombre) == 0) {
@@ -185,6 +256,8 @@ void crear_categoria(sqlite3 *db) {
 
     if (rc == SQLITE_DONE) {
         printf("Categoria creada correctamente.\n");
+    } else if (rc == SQLITE_CONSTRAINT) {
+        printf("No se pudo crear la categoria. Ya existe una categoria con ese nombre.\n");
     } else {
         fprintf(stderr, "Error al crear categoria: %s\n", sqlite3_errmsg(db));
     }
@@ -213,12 +286,78 @@ void ver_categorias(sqlite3 *db) {
         int id = sqlite3_column_int(stmt, 0);
         const unsigned char *nombre = sqlite3_column_text(stmt, 1);
 
-        printf("%d. %s\n", id, nombre);
+        printf("%d. %s\n", id, (const char *)nombre);
         hay_datos = 1;
     }
 
     if (!hay_datos) {
         printf("No hay categorias registradas.\n");
+    }
+
+    sqlite3_finalize(stmt);
+}
+
+void registrar_ingreso(sqlite3 *db) {
+    char fecha[MAX_INPUT];
+    char descripcion[MAX_INPUT];
+    double monto;
+    sqlite3_stmt *stmt;
+
+    printf("\nREGISTRAR INGRESO\n");
+    printf("-----------------\n");
+
+    printf("Ingrese la fecha (YYYY-MM-DD): ");
+    leer_linea(fecha, sizeof(fecha));
+
+    if (!validar_fecha(fecha)) {
+        printf("Fecha invalida. Use el formato YYYY-MM-DD y una fecha real.\n");
+        return;
+    }
+
+    printf("Ingrese una descripcion: ");
+    leer_linea(descripcion, sizeof(descripcion));
+
+    if (strlen(descripcion) == 0) {
+        printf("La descripcion no puede estar vacia.\n");
+        return;
+    }
+
+    printf("Ingrese el monto del ingreso: ");
+
+    if (scanf("%lf", &monto) != 1) {
+        printf("Monto invalido.\n");
+        limpiar_buffer();
+        return;
+    }
+
+    limpiar_buffer();
+
+    if (monto <= 0) {
+        printf("El monto debe ser mayor que cero.\n");
+        return;
+    }
+
+    const char *sql =
+        "INSERT INTO movimientos(tipo, fecha, categoria_id, descripcion, monto) "
+        "VALUES ('ingreso', ?, NULL, ?, ?);";
+
+    int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, NULL);
+
+    if (rc != SQLITE_OK) {
+        fprintf(stderr, "Error al preparar la consulta: %s\n", sqlite3_errmsg(db));
+        return;
+    }
+
+    sqlite3_bind_text(stmt, 1, fecha, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(stmt, 2, descripcion, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_double(stmt, 3, monto);
+
+    rc = sqlite3_step(stmt);
+
+    if (rc == SQLITE_DONE) {
+        printf("Ingreso registrado correctamente.\n");
+    } else {
+        fprintf(stderr, "Error al registrar ingreso: %s\n", sqlite3_errmsg(db));
     }
 
     sqlite3_finalize(stmt);
