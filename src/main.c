@@ -21,6 +21,7 @@ void ver_categorias(sqlite3 *db);
 void registrar_ingreso(sqlite3 *db);
 int categoria_existe(sqlite3 *db, int categoria_id);
 void registrar_gasto(sqlite3 *db);
+void ver_movimientos(sqlite3 *db);
 
 int main(void) {
     sqlite3 *db;
@@ -70,7 +71,7 @@ int main(void) {
                 break;
 
             case 5:
-                printf("\nModulo para ver movimientos. Se implementara mas adelante.\n");
+                ver_movimientos(db);
                 break;
 
             case 6:
@@ -473,6 +474,64 @@ void registrar_gasto(sqlite3 *db) {
     } else {
         fprintf(stderr, "Error al registrar gasto: %s\n", sqlite3_errmsg(db));
     }
+
+    sqlite3_finalize(stmt);
+}
+
+void ver_movimientos(sqlite3 *db) {
+    sqlite3_stmt *stmt;
+
+    const char *sql =
+        "SELECT "
+        "m.id, "
+        "m.tipo, "
+        "m.fecha, "
+        "COALESCE(c.nombre, 'Sin categoria') AS categoria, "
+        "m.descripcion, "
+        "m.monto "
+        "FROM movimientos m "
+        "LEFT JOIN categorias c ON m.categoria_id = c.id "
+        "ORDER BY m.fecha ASC, m.id ASC;";
+
+    int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, NULL);
+
+    if (rc != SQLITE_OK) {
+        fprintf(stderr, "Error al preparar la consulta: %s\n", sqlite3_errmsg(db));
+        return;
+    }
+
+    printf("\nMOVIMIENTOS REGISTRADOS\n");
+    printf("--------------------------------------------------------------------------------\n");
+    printf("%-5s %-10s %-12s %-18s %-25s %12s\n",
+           "ID", "Tipo", "Fecha", "Categoria", "Descripcion", "Monto");
+    printf("--------------------------------------------------------------------------------\n");
+
+    int hay_datos = 0;
+
+    while ((rc = sqlite3_step(stmt)) == SQLITE_ROW) {
+        int id = sqlite3_column_int(stmt, 0);
+        const unsigned char *tipo = sqlite3_column_text(stmt, 1);
+        const unsigned char *fecha = sqlite3_column_text(stmt, 2);
+        const unsigned char *categoria = sqlite3_column_text(stmt, 3);
+        const unsigned char *descripcion = sqlite3_column_text(stmt, 4);
+        double monto = sqlite3_column_double(stmt, 5);
+
+        printf("%-5d %-10s %-12s %-18s %-25s %12.2f\n",
+               id,
+               (const char *)tipo,
+               (const char *)fecha,
+               (const char *)categoria,
+               (const char *)descripcion,
+               monto);
+
+        hay_datos = 1;
+    }
+
+    if (!hay_datos) {
+        printf("No hay movimientos registrados.\n");
+    }
+
+    printf("--------------------------------------------------------------------------------\n");
 
     sqlite3_finalize(stmt);
 }
