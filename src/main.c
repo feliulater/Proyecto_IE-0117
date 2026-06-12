@@ -19,6 +19,8 @@ int inicializar_base_datos(sqlite3 *db);
 void crear_categoria(sqlite3 *db);
 void ver_categorias(sqlite3 *db);
 void registrar_ingreso(sqlite3 *db);
+int categoria_existe(sqlite3 *db, int categoria_id);
+void registrar_gasto(sqlite3 *db);
 
 int main(void) {
     sqlite3 *db;
@@ -64,7 +66,7 @@ int main(void) {
                 break;
 
             case 4:
-                printf("\nModulo para registrar gastos. Se implementara mas adelante.\n");
+                registrar_gasto(db);
                 break;
 
             case 5:
@@ -358,6 +360,118 @@ void registrar_ingreso(sqlite3 *db) {
         printf("Ingreso registrado correctamente.\n");
     } else {
         fprintf(stderr, "Error al registrar ingreso: %s\n", sqlite3_errmsg(db));
+    }
+
+    sqlite3_finalize(stmt);
+}
+
+int categoria_existe(sqlite3 *db, int categoria_id) {
+    sqlite3_stmt *stmt;
+    int existe = 0;
+
+    const char *sql = "SELECT COUNT(*) FROM categorias WHERE id = ?;";
+
+    int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, NULL);
+
+    if (rc != SQLITE_OK) {
+        fprintf(stderr, "Error al preparar la consulta: %s\n", sqlite3_errmsg(db));
+        return 0;
+    }
+
+    sqlite3_bind_int(stmt, 1, categoria_id);
+
+    rc = sqlite3_step(stmt);
+
+    if (rc == SQLITE_ROW) {
+        existe = sqlite3_column_int(stmt, 0);
+    }
+
+    sqlite3_finalize(stmt);
+
+    return existe > 0;
+}
+
+void registrar_gasto(sqlite3 *db) {
+    char fecha[MAX_INPUT];
+    char descripcion[MAX_INPUT];
+    int categoria_id;
+    double monto;
+    sqlite3_stmt *stmt;
+
+    printf("\nREGISTRAR GASTO\n");
+    printf("----------------\n");
+
+    printf("\nCategorias disponibles:\n");
+    ver_categorias(db);
+
+    printf("\nIngrese el ID de la categoria: ");
+
+    if (scanf("%d", &categoria_id) != 1) {
+        printf("ID de categoria invalido.\n");
+        limpiar_buffer();
+        return;
+    }
+
+    limpiar_buffer();
+
+    if (!categoria_existe(db, categoria_id)) {
+        printf("La categoria seleccionada no existe. Cree la categoria primero.\n");
+        return;
+    }
+
+    printf("Ingrese la fecha (YYYY-MM-DD): ");
+    leer_linea(fecha, sizeof(fecha));
+
+    if (!validar_fecha(fecha)) {
+        printf("Fecha invalida. Use el formato YYYY-MM-DD y una fecha real.\n");
+        return;
+    }
+
+    printf("Ingrese una descripcion: ");
+    leer_linea(descripcion, sizeof(descripcion));
+
+    if (strlen(descripcion) == 0) {
+        printf("La descripcion no puede estar vacia.\n");
+        return;
+    }
+
+    printf("Ingrese el monto del gasto: ");
+
+    if (scanf("%lf", &monto) != 1) {
+        printf("Monto invalido.\n");
+        limpiar_buffer();
+        return;
+    }
+
+    limpiar_buffer();
+
+    if (monto <= 0) {
+        printf("El monto debe ser mayor que cero.\n");
+        return;
+    }
+
+    const char *sql =
+        "INSERT INTO movimientos(tipo, fecha, categoria_id, descripcion, monto) "
+        "VALUES ('gasto', ?, ?, ?, ?);";
+
+    int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, NULL);
+
+    if (rc != SQLITE_OK) {
+        fprintf(stderr, "Error al preparar la consulta: %s\n", sqlite3_errmsg(db));
+        return;
+    }
+
+    sqlite3_bind_text(stmt, 1, fecha, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int(stmt, 2, categoria_id);
+    sqlite3_bind_text(stmt, 3, descripcion, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_double(stmt, 4, monto);
+
+    rc = sqlite3_step(stmt);
+
+    if (rc == SQLITE_DONE) {
+        printf("Gasto registrado correctamente.\n");
+    } else {
+        fprintf(stderr, "Error al registrar gasto: %s\n", sqlite3_errmsg(db));
     }
 
     sqlite3_finalize(stmt);
