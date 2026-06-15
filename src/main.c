@@ -22,6 +22,7 @@ void registrar_ingreso(sqlite3 *db);
 int categoria_existe(sqlite3 *db, int categoria_id);
 void registrar_gasto(sqlite3 *db);
 void ver_movimientos(sqlite3 *db);
+void ver_saldo_actual(sqlite3 *db);
 
 int main(void) {
     sqlite3 *db;
@@ -75,7 +76,7 @@ int main(void) {
                 break;
 
             case 6:
-                printf("\nModulo para ver saldo actual. Se implementara mas adelante.\n");
+                ver_saldo_actual(db);
                 break;
 
             case 7:
@@ -532,6 +533,55 @@ void ver_movimientos(sqlite3 *db) {
     }
 
     printf("--------------------------------------------------------------------------------\n");
+
+    sqlite3_finalize(stmt);
+}
+
+void ver_saldo_actual(sqlite3 *db) {
+    sqlite3_stmt *stmt;
+
+    const char *sql =
+        "SELECT "
+        "COALESCE(SUM(CASE WHEN tipo = 'ingreso' THEN monto ELSE 0 END), 0) AS total_ingresos, "
+        "COALESCE(SUM(CASE WHEN tipo = 'gasto' THEN monto ELSE 0 END), 0) AS total_gastos, "
+        "COALESCE(SUM(CASE "
+        "WHEN tipo = 'ingreso' THEN monto "
+        "WHEN tipo = 'gasto' THEN -monto "
+        "ELSE 0 END), 0) AS saldo "
+        "FROM movimientos;";
+
+    int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, NULL);
+
+    if (rc != SQLITE_OK) {
+        fprintf(stderr, "Error al preparar la consulta: %s\n", sqlite3_errmsg(db));
+        return;
+    }
+
+    rc = sqlite3_step(stmt);
+
+    if (rc == SQLITE_ROW) {
+        double total_ingresos = sqlite3_column_double(stmt, 0);
+        double total_gastos = sqlite3_column_double(stmt, 1);
+        double saldo = sqlite3_column_double(stmt, 2);
+
+        printf("\nSALDO ACTUAL\n");
+        printf("-----------------------------\n");
+        printf("Total de ingresos: %12.2f\n", total_ingresos);
+        printf("Total de gastos:   %12.2f\n", total_gastos);
+        printf("-----------------------------\n");
+        printf("Saldo actual:      %12.2f\n", saldo);
+        printf("-----------------------------\n");
+
+        if (saldo > 0) {
+            printf("Estado: saldo positivo.\n");
+        } else if (saldo < 0) {
+            printf("Estado: saldo negativo. Los gastos superan los ingresos registrados.\n");
+        } else {
+            printf("Estado: saldo en cero.\n");
+        }
+    } else {
+        printf("No se pudo calcular el saldo actual.\n");
+    }
 
     sqlite3_finalize(stmt);
 }
