@@ -23,6 +23,7 @@ int categoria_existe(sqlite3 *db, int categoria_id);
 void registrar_gasto(sqlite3 *db);
 void ver_movimientos(sqlite3 *db);
 void ver_saldo_actual(sqlite3 *db);
+void ver_gastos_por_categoria(sqlite3 *db);
 
 int main(void) {
     sqlite3 *db;
@@ -80,7 +81,7 @@ int main(void) {
                 break;
 
             case 7:
-                printf("\nModulo para gastos por categoria. Se implementara mas adelante.\n");
+                ver_gastos_por_categoria(db);
                 break;
 
             case 8:
@@ -581,6 +582,66 @@ void ver_saldo_actual(sqlite3 *db) {
         }
     } else {
         printf("No se pudo calcular el saldo actual.\n");
+    }
+
+    sqlite3_finalize(stmt);
+}
+
+void ver_gastos_por_categoria(sqlite3 *db) {
+    sqlite3_stmt *stmt;
+
+    const char *sql =
+        "SELECT "
+        "c.nombre AS categoria, "
+        "COUNT(m.id) AS cantidad_gastos, "
+        "SUM(m.monto) AS total_gastado "
+        "FROM movimientos m "
+        "INNER JOIN categorias c ON m.categoria_id = c.id "
+        "WHERE m.tipo = 'gasto' "
+        "GROUP BY c.id, c.nombre "
+        "ORDER BY total_gastado DESC;";
+
+    int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, NULL);
+
+    if (rc != SQLITE_OK) {
+        fprintf(stderr, "Error al preparar la consulta: %s\n", sqlite3_errmsg(db));
+        return;
+    }
+
+    printf("\nGASTOS POR CATEGORIA\n");
+    printf("--------------------------------------------------\n");
+    printf("%-20s %-10s %15s\n", "Categoria", "Cantidad", "Total gastado");
+    printf("--------------------------------------------------\n");
+
+    int hay_datos = 0;
+    char categoria_mayor[MAX_INPUT] = "";
+    double mayor_gasto = 0.0;
+
+    while ((rc = sqlite3_step(stmt)) == SQLITE_ROW) {
+        const unsigned char *categoria = sqlite3_column_text(stmt, 0);
+        int cantidad = sqlite3_column_int(stmt, 1);
+        double total = sqlite3_column_double(stmt, 2);
+
+        printf("%-20s %-10d %15.2f\n",
+               (const char *)categoria,
+               cantidad,
+               total);
+
+        if (!hay_datos) {
+            strncpy(categoria_mayor, (const char *)categoria, sizeof(categoria_mayor) - 1);
+            categoria_mayor[sizeof(categoria_mayor) - 1] = '\0';
+            mayor_gasto = total;
+        }
+
+        hay_datos = 1;
+    }
+
+    if (!hay_datos) {
+        printf("No hay gastos registrados.\n");
+    } else {
+        printf("--------------------------------------------------\n");
+        printf("Categoria con mayor gasto: %s\n", categoria_mayor);
+        printf("Monto total en esa categoria: %.2f\n", mayor_gasto);
     }
 
     sqlite3_finalize(stmt);
