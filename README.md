@@ -181,7 +181,8 @@ El programa incluye validaciones para reducir errores de entrada del usuario:
 ```text
 finanzas_c_repo/
 ├── src/
-│   ├── main.c
+│   └── main.c
+├── tests/
 │   └── test_sqlite.c
 ├── include/
 ├── build/
@@ -190,6 +191,7 @@ finanzas_c_repo/
 │   └── .gitkeep
 ├── docs/
 │   └── .gitkeep
+│   └── diseno.md
 ├── Makefile
 ├── README.md
 ├── .gitignore
