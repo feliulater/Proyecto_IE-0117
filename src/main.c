@@ -1,8 +1,8 @@
+#include <ctype.h>
+#include <sqlite3.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <ctype.h>
-#include <sqlite3.h>
 
 #define DB_PATH "data/finanzas.db"
 #define MAX_INPUT 100
@@ -56,41 +56,41 @@ int main(void) {
         limpiar_buffer();
 
         switch (opcion) {
-            case 1:
-                crear_categoria(db);
-                break;
+        case 1:
+            crear_categoria(db);
+            break;
 
-            case 2:
-                ver_categorias(db);
-                break;
+        case 2:
+            ver_categorias(db);
+            break;
 
-            case 3:
-                registrar_ingreso(db);
-                break;
+        case 3:
+            registrar_ingreso(db);
+            break;
 
-            case 4:
-                registrar_gasto(db);
-                break;
+        case 4:
+            registrar_gasto(db);
+            break;
 
-            case 5:
-                ver_movimientos(db);
-                break;
+        case 5:
+            ver_movimientos(db);
+            break;
 
-            case 6:
-                ver_saldo_actual(db);
-                break;
+        case 6:
+            ver_saldo_actual(db);
+            break;
 
-            case 7:
-                ver_gastos_por_categoria(db);
-                break;
+        case 7:
+            ver_gastos_por_categoria(db);
+            break;
 
-            case 8:
-                printf("\nSaliendo del sistema...\n");
-                break;
+        case 8:
+            printf("\nSaliendo del sistema...\n");
+            break;
 
-            default:
-                printf("\nOpcion no valida.\n");
-                break;
+        default:
+            printf("\nOpcion no valida.\n");
+            break;
         }
 
     } while (opcion != 8);
@@ -195,22 +195,20 @@ int validar_fecha(const char *fecha) {
 int inicializar_base_datos(sqlite3 *db) {
     char *err_msg = NULL;
 
-    const char *sql_categorias =
-        "CREATE TABLE IF NOT EXISTS categorias ("
-        "id INTEGER PRIMARY KEY AUTOINCREMENT,"
-        "nombre TEXT NOT NULL UNIQUE"
-        ");";
+    const char *sql_categorias = "CREATE TABLE IF NOT EXISTS categorias ("
+                                 "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                                 "nombre TEXT NOT NULL UNIQUE"
+                                 ");";
 
-    const char *sql_movimientos =
-        "CREATE TABLE IF NOT EXISTS movimientos ("
-        "id INTEGER PRIMARY KEY AUTOINCREMENT,"
-        "tipo TEXT NOT NULL CHECK(tipo IN ('ingreso', 'gasto')),"
-        "fecha TEXT NOT NULL,"
-        "categoria_id INTEGER,"
-        "descripcion TEXT NOT NULL,"
-        "monto REAL NOT NULL CHECK(monto > 0),"
-        "FOREIGN KEY(categoria_id) REFERENCES categorias(id)"
-        ");";
+    const char *sql_movimientos = "CREATE TABLE IF NOT EXISTS movimientos ("
+                                  "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                                  "tipo TEXT NOT NULL CHECK(tipo IN ('ingreso', 'gasto')),"
+                                  "fecha TEXT NOT NULL,"
+                                  "categoria_id INTEGER,"
+                                  "descripcion TEXT NOT NULL,"
+                                  "monto REAL NOT NULL CHECK(monto > 0),"
+                                  "FOREIGN KEY(categoria_id) REFERENCES categorias(id)"
+                                  ");";
 
     int rc = sqlite3_exec(db, sql_categorias, 0, 0, &err_msg);
 
@@ -342,9 +340,8 @@ void registrar_ingreso(sqlite3 *db) {
         return;
     }
 
-    const char *sql =
-        "INSERT INTO movimientos(tipo, fecha, categoria_id, descripcion, monto) "
-        "VALUES ('ingreso', ?, NULL, ?, ?);";
+    const char *sql = "INSERT INTO movimientos(tipo, fecha, categoria_id, descripcion, monto) "
+                      "VALUES ('ingreso', ?, NULL, ?, ?);";
 
     int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, NULL);
 
@@ -453,9 +450,8 @@ void registrar_gasto(sqlite3 *db) {
         return;
     }
 
-    const char *sql =
-        "INSERT INTO movimientos(tipo, fecha, categoria_id, descripcion, monto) "
-        "VALUES ('gasto', ?, ?, ?, ?);";
+    const char *sql = "INSERT INTO movimientos(tipo, fecha, categoria_id, descripcion, monto) "
+                      "VALUES ('gasto', ?, ?, ?, ?);";
 
     int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, NULL);
 
@@ -483,17 +479,16 @@ void registrar_gasto(sqlite3 *db) {
 void ver_movimientos(sqlite3 *db) {
     sqlite3_stmt *stmt;
 
-    const char *sql =
-        "SELECT "
-        "m.id, "
-        "m.tipo, "
-        "m.fecha, "
-        "COALESCE(c.nombre, 'Sin categoria') AS categoria, "
-        "m.descripcion, "
-        "m.monto "
-        "FROM movimientos m "
-        "LEFT JOIN categorias c ON m.categoria_id = c.id "
-        "ORDER BY m.fecha ASC, m.id ASC;";
+    const char *sql = "SELECT "
+                      "m.id, "
+                      "m.tipo, "
+                      "m.fecha, "
+                      "COALESCE(c.nombre, 'Sin categoria') AS categoria, "
+                      "m.descripcion, "
+                      "m.monto "
+                      "FROM movimientos m "
+                      "LEFT JOIN categorias c ON m.categoria_id = c.id "
+                      "ORDER BY m.fecha ASC, m.id ASC;";
 
     int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, NULL);
 
@@ -504,8 +499,8 @@ void ver_movimientos(sqlite3 *db) {
 
     printf("\nMOVIMIENTOS REGISTRADOS\n");
     printf("--------------------------------------------------------------------------------\n");
-    printf("%-5s %-10s %-12s %-18s %-25s %12s\n",
-           "ID", "Tipo", "Fecha", "Categoria", "Descripcion", "Monto");
+    printf("%-5s %-10s %-12s %-18s %-25s %12s\n", "ID", "Tipo", "Fecha", "Categoria", "Descripcion",
+           "Monto");
     printf("--------------------------------------------------------------------------------\n");
 
     int hay_datos = 0;
@@ -518,13 +513,8 @@ void ver_movimientos(sqlite3 *db) {
         const unsigned char *descripcion = sqlite3_column_text(stmt, 4);
         double monto = sqlite3_column_double(stmt, 5);
 
-        printf("%-5d %-10s %-12s %-18s %-25s %12.2f\n",
-               id,
-               (const char *)tipo,
-               (const char *)fecha,
-               (const char *)categoria,
-               (const char *)descripcion,
-               monto);
+        printf("%-5d %-10s %-12s %-18s %-25s %12.2f\n", id, (const char *)tipo, (const char *)fecha,
+               (const char *)categoria, (const char *)descripcion, monto);
 
         hay_datos = 1;
     }
@@ -590,16 +580,15 @@ void ver_saldo_actual(sqlite3 *db) {
 void ver_gastos_por_categoria(sqlite3 *db) {
     sqlite3_stmt *stmt;
 
-    const char *sql =
-        "SELECT "
-        "c.nombre AS categoria, "
-        "COUNT(m.id) AS cantidad_gastos, "
-        "SUM(m.monto) AS total_gastado "
-        "FROM movimientos m "
-        "INNER JOIN categorias c ON m.categoria_id = c.id "
-        "WHERE m.tipo = 'gasto' "
-        "GROUP BY c.id, c.nombre "
-        "ORDER BY total_gastado DESC;";
+    const char *sql = "SELECT "
+                      "c.nombre AS categoria, "
+                      "COUNT(m.id) AS cantidad_gastos, "
+                      "SUM(m.monto) AS total_gastado "
+                      "FROM movimientos m "
+                      "INNER JOIN categorias c ON m.categoria_id = c.id "
+                      "WHERE m.tipo = 'gasto' "
+                      "GROUP BY c.id, c.nombre "
+                      "ORDER BY total_gastado DESC;";
 
     int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, NULL);
 
@@ -622,10 +611,7 @@ void ver_gastos_por_categoria(sqlite3 *db) {
         int cantidad = sqlite3_column_int(stmt, 1);
         double total = sqlite3_column_double(stmt, 2);
 
-        printf("%-20s %-10d %15.2f\n",
-               (const char *)categoria,
-               cantidad,
-               total);
+        printf("%-20s %-10d %15.2f\n", (const char *)categoria, cantidad, total);
 
         if (!hay_datos) {
             strncpy(categoria_mayor, (const char *)categoria, sizeof(categoria_mayor) - 1);
