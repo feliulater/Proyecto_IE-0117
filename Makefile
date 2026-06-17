@@ -1,15 +1,30 @@
 CC = gcc
-CFLAGS = -Wall -Wextra -std=c11
-LIBS = -lsqlite3
+CFLAGS = -Wall -Wextra -std=c11 -Iinclude -MMD -MP
+LDLIBS = -lsqlite3
 
-SRC = src/main.c
-OUT = build/finanzas
+SRC_DIR = src
+BUILD_DIR = build
 
-all:
-	$(CC) $(CFLAGS) $(SRC) -o $(OUT) $(LIBS)
+TARGET = $(BUILD_DIR)/finanzas
+SRCS = $(SRC_DIR)/main.c
+OBJS = $(SRCS:$(SRC_DIR)/%.c=$(BUILD_DIR)/%.o)
+DEPS = $(OBJS:.o=.d)
+
+all: $(TARGET)
+
+$(TARGET): $(OBJS)
+	$(CC) $(CFLAGS) -o $@ $^ $(LDLIBS)
+
+$(BUILD_DIR)/%.o: $(SRC_DIR)/%.c
+	@mkdir -p $(BUILD_DIR)
+	$(CC) $(CFLAGS) -c -o $@ $<
 
 run: all
-	./$(OUT)
+	./$(TARGET)
 
 clean:
-	rm -f $(OUT)
+	rm -f $(TARGET) $(OBJS) $(DEPS)
+
+.PHONY: all run clean
+
+-include $(DEPS)
